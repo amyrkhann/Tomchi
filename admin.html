@@ -766,8 +766,49 @@ function showTab(tab,button) {
   if(tab==="branches")loadBranches();
   if(tab==="settings")loadSiteStatus();
 }
+async function downloadBackup() {
+  try {
+    notify("Создаём резервную копию...");
 
+    const [menu, pickupPoints, orders, settings] = await Promise.all([
+      api("/api/admin/menu"),
+      api("/api/admin/branches"),
+      api("/api/orders"),
+      api("/api/admin/site-status")
+    ]);
+
+    const maxId = orders.reduce((max, order) =>
+      Math.max(max, Number(order.id) || 0), 1000
+    );
+
+    const backup = {
+      nextOrderId: maxId + 1,
+      siteOpen: settings.siteOpen,
+      siteMessage: settings.siteMessage || "",
+      pickupPoints,
+      orders,
+      menu
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(backup, null, 2)],
+      {type: "application/json"}
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "data.json";
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    notify("Резервная копия скачана!");
+  } catch (e) {
+    notify("Ошибка: " + e.message, true);
+  }
+}
 function esc(value) {
+  
   return String(value??"").replace(/[&<>"']/g,ch=>({
     "&":"&amp;",
     "<":"&lt;",
